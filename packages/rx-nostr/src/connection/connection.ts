@@ -96,6 +96,13 @@ export class NostrConnection {
       strategy = "lazy";
     }
 
+    // clearing the existing timer is always necessary
+    // e.g. lazy -> lazy-keep | aggressive
+    if (this.disconnectTimer) {
+      clearTimeout(this.disconnectTimer);
+      this.disconnectTimer = undefined;
+    }
+
     switch (strategy) {
       case "lazy": {
         const disconnect = () => {
@@ -105,12 +112,6 @@ export class NostrConnection {
         };
 
         if (this.disconnectTimeout > 0) {
-          // clear existing timer
-          if (this.disconnectTimeout) {
-            clearTimeout(this.disconnectTimer);
-            this.disconnectTimer = undefined;
-          }
-
           // create a new timer
           this.disconnectTimer = setTimeout(disconnect, this.disconnectTimeout);
         } else disconnect();

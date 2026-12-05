@@ -101,6 +101,41 @@ describe("keep-lazy strategy", () => {
       true,
     );
   });
+
+  test("[forward] Pending disconnect timer is cleared when a temporary relay is promoted to default.", async () => {
+    rxNostr.dispose();
+    rxNostr = createRxNostr({
+      verifier: noopVerifier,
+      connectionStrategy: "lazy-keep",
+      skipFetchNip11: true,
+      skipVerify: true,
+      disconnectTimeout: 50,
+    });
+    await rxNostr.setDefaultRelays([DEFAULT_RELAY]);
+
+    const req = createRxForwardReq("sub");
+    const sub = rxNostr.use(req, { relays: [ANOTHER_RELAY] }).subscribe();
+
+    req.emit(faker.filter());
+    await anotherRelay.connected;
+    await expect(anotherRelay).toReceiveREQ("sub:0");
+
+    sub.unsubscribe();
+    await expect(anotherRelay).toReceiveCLOSE("sub:0");
+
+    // A disconnect timer is pending while the relay is temporary (lazy-forced).
+    await expect(
+      stateWillBe(rxNostr, ANOTHER_RELAY, "connected"),
+    ).resolves.toBe(true);
+
+    // Promote to default: effective strategy becomes lazy-keep, so the pending
+    // lazy disconnect timer must be cleared.
+    rxNostr.addDefaultRelays([ANOTHER_RELAY]);
+
+    await delay(80);
+
+    expect(rxNostr.getRelayStatus(ANOTHER_RELAY)?.connection).toBe("connected");
+  });
 });
 
 describe("aggressive strategy", () => {
@@ -175,5 +210,42 @@ describe("aggressive strategy", () => {
     await expect(stateWillBe(rxNostr, ANOTHER_RELAY, "dormant")).resolves.toBe(
       true,
     );
+  });
+
+  test("[forward] Pending disconnect timer is cleared when a temporary relay is promoted to default.", async () => {
+    rxNostr.dispose();
+    rxNostr = createRxNostr({
+      verifier: noopVerifier,
+      connectionStrategy: "aggressive",
+      skipFetchNip11: true,
+      skipVerify: true,
+      disconnectTimeout: 50,
+    });
+    await rxNostr.setDefaultRelays([DEFAULT_RELAY]);
+
+    const req = createRxForwardReq("sub");
+    const sub = rxNostr.use(req, { relays: [ANOTHER_RELAY] }).subscribe();
+
+    await defaultRelay.connected;
+
+    req.emit(faker.filter());
+    await anotherRelay.connected;
+    await expect(anotherRelay).toReceiveREQ("sub:0");
+
+    sub.unsubscribe();
+    await expect(anotherRelay).toReceiveCLOSE("sub:0");
+
+    // A disconnect timer is pending while the relay is temporary (lazy-forced).
+    await expect(
+      stateWillBe(rxNostr, ANOTHER_RELAY, "connected"),
+    ).resolves.toBe(true);
+
+    // Promote to default: effective strategy becomes aggressive, so the pending
+    // lazy disconnect timer must be cleared.
+    rxNostr.addDefaultRelays([ANOTHER_RELAY]);
+
+    await delay(80);
+
+    expect(rxNostr.getRelayStatus(ANOTHER_RELAY)?.connection).toBe("connected");
   });
 });
