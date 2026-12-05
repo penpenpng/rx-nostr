@@ -16,6 +16,7 @@ export interface IWebSocket {
     callback: (event: ICloseEvent) => void,
   ): void;
   addEventListener(method: "open", callback: () => void): void;
+  addEventListener(method: "error", callback: () => void): void;
   removeEventListener(
     method: "message",
     callback: (event: IMessageEvent) => void,
@@ -25,6 +26,7 @@ export interface IWebSocket {
     callback: (event: ICloseEvent) => void,
   ): void;
   removeEventListener(method: "open", callback: () => void): void;
+  removeEventListener(method: "error", callback: () => void): void;
 
   send(data: string): void;
   close(code?: number): void;
